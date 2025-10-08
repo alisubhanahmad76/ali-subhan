@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Permainan Urutkan Kata - Drag & Drop</title>
+  <style>
+    :root{
+      --green-dark:#0b6b3a; /* background layer */
+      --green-light:#d5f5df; /* skin soal */
+      --white:#ffffff; /* textarea */
+      --card-shadow: 0 6px 18px rgba(0,0,0,0.15);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0}
+    body{
+      background:var(--green-dark);
+      display:flex;align-items:center;justify-content:center;
+      padding:24px;
+      box-sizing:border-box;
+      color:#08331f;
+    }
+    .wrapper{
+      width:960px;max-width:100%;background:var(--green-light);border-radius:12px;padding:20px;box-shadow:var(--card-shadow);
+    }
+    h1{margin:0 0 8px;font-size:20px}
+    p.instructions{margin:4px 0 18px;color:#084b2b}
+    .words-panel{
+      display:flex;gap:10px;flex-wrap:wrap;padding:12px;background:rgba(255,255,255,0.6);border-radius:8px;margin-bottom:12px;
+    }
+    .word{
+      background:#fff;padding:10px 14px;border-radius:8px;cursor:grab;border:1px solid rgba(0,0,0,0.06);user-select:none;box-shadow:0 3px 8px rgba(0,0,0,0.06);
+    }
+    .word[aria-grabbed="true"]{opacity:0.5}
+    .drop-area{
+      background:var(--white);border-radius:8px;padding:12px;min-height:90px;border:2px dashed rgba(0,0,0,0.08);resize:none;outline:none;width:100%;box-sizing:border-box;font-size:16px;
+    }
+    .controls{display:flex;gap:8px;margin-top:12px}
+    button{padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn-primary{background:#0b8a4b;color:#fff}
+    .btn-secondary{background:#f0f0f0;color:#08331f}
+    .feedback{margin-top:12px;padding:10px;border-radius:8px;min-height:38px}
+    .feedback.success{background:#e6ffef;border:1px solid #9ff0bf;color:#056833}
+    .feedback.error{background:#fff1f2;border:1px solid #ffb6c1;color:#8b0011}
+    .meta{font-size:13px;color:#063a27;margin-top:8px}
+    footer{margin-top:14px;font-size:13px;color:#05361f}
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <h1>Permainan: Urutkan Kata (Drag & Drop)</h1>
+    <p class="instructions">Tarik (drag) kata-kata ke area putih di bawah satu per satu untuk menyusun kalimat Bahasa Inggris. Setelah selesai klik <strong>Hasil</strong>. Klik <strong>Reset</strong> untuk mengulang.</p>
+
+    <div aria-label="Panel soal" class="words-panel" id="wordsPanel">
+      <!-- kata-kata akan diisi oleh JavaScript -->
+    </div>
+
+    <label for="dropZone" style="font-weight:600;color:#063a27">Area untuk mengurutkan (drop here):</label>
+    <textarea id="dropZone" class="drop-area" placeholder="Tarik kata ke sini..." readonly></textarea>
+
+    <div class="controls">
+      <button id="checkBtn" class="btn-primary">Hasil</button>
+      <button id="resetBtn" class="btn-secondary">Reset</button>
+    </div>
+
+    <div id="feedback" class="feedback" aria-live="polite"></div>
+
+    <div class="meta">Catatan: Kata yang sudah dipindah akan menghilang dari panel kata.</div>
+    <footer>Terima kasih</footer>
+  </div>
+
+  <script>
+    (function(){
+      // kata asli sesuai permintaan
+      const originalWords = ["I","am","going","to","the","market"];
+      const target = originalWords.join('-'); // "I-am-going-to-the-market"
+
+      // fungsi untuk mengacak array (Fisher-Yates)
+      function shuffle(array){
+        const a = array.slice();
+        for(let i=a.length-1;i>0;i--){
+          const j = Math.floor(Math.random()*(i+1));
+          [a[i],a[j]]=[a[j],a[i]];
+        }
+        return a;
+      }
+
+      const wordsPanel = document.getElementById('wordsPanel');
+      const dropZone = document.getElementById('dropZone');
+      const feedback = document.getElementById('feedback');
+      const checkBtn = document.getElementById('checkBtn');
+      const resetBtn = document.getElementById('resetBtn');
+
+      let scrambled = shuffle(originalWords);
+
+      function renderWords(){
+        wordsPanel.innerHTML = '';
+        scrambled.forEach((w, idx) => {
+          const span = document.createElement('span');
+          span.className = 'word';
+          span.draggable = true;
+          span.id = 'word-'+idx;
+          span.textContent = w;
+          span.setAttribute('role','button');
+          span.setAttribute('aria-grabbed','false');
+
+          span.addEventListener('dragstart', (e)=>{
+            e.dataTransfer.setData('text/plain', span.id);
+            // mark grabbed
+            span.setAttribute('aria-grabbed','true');
+          });
+
+          // in case user wants to cancel drag
+          span.addEventListener('dragend', ()=>{
+            span.setAttribute('aria-grabbed','false');
+          });
+
+          wordsPanel.appendChild(span);
+        });
+      }
+
+      // drop handlers for textarea
+      dropZone.addEventListener('dragover', (e)=>{
+        e.preventDefault();
+      });
+
+      dropZone.addEventListener('drop', (e)=>{
+        e.preventDefault();
+        const id = e.dataTransfer.getData('text/plain');
+        if(!id) return;
+        const elem = document.getElementById(id);
+        if(!elem) return;
+        const word = elem.textContent.trim();
+        // append to textarea with '-' separator
+        const current = dropZone.value.trim();
+        if(current === '') dropZone.value = word;
+        else dropZone.value = current + '-' + word;
+
+        // hide the original word
+        elem.style.display = 'none';
+
+        // clear previous feedback when user continues
+        feedback.textContent = '';
+        feedback.className = 'feedback';
+      });
+
+      checkBtn.addEventListener('click', ()=>{
+        const answer = dropZone.value.trim();
+        if(answer === target){
+          feedback.textContent = 'hebat jawaban anda benar';
+          feedback.className = 'feedback success';
+        } else {
+          feedback.textContent = 'maaf jawaban anda salah ulangi lagi';
+          feedback.className = 'feedback error';
+        }
+      });
+
+      resetBtn.addEventListener('click', ()=>{
+        // reset scrambled order (new random)
+        scrambled = shuffle(originalWords);
+        renderWords();
+        dropZone.value = '';
+        feedback.textContent = '';
+        feedback.className = 'feedback';
+      });
+
+      // initial render
+      renderWords();
+
+      // keyboard accessibility: allow Enter/Space on words to move them
+      wordsPanel.addEventListener('keydown', (e)=>{
+        const targetEl = e.target;
+        if(targetEl.classList && targetEl.classList.contains('word') && (e.key === 'Enter' || e.key === ' ')){
+          e.preventDefault();
+          const word = targetEl.textContent.trim();
+          const current = dropZone.value.trim();
+          if(current === '') dropZone.value = word;
+          else dropZone.value = current + '-' + word;
+          targetEl.style.display = 'none';
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>
